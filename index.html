@@ -54,11 +54,23 @@ let active = null;
 let ui = { tab: "store", view: "single", modal: false, method: "riot", connecting: false, scope: "active", incNM: true, copied: false, reconnectId: null, revealed: {}, err: "", msg: "" };
 let cat = null;
 
-function load() {
-  try { accounts = JSON.parse(localStorage.getItem("accounts2") || "[]"); } catch { accounts = []; }
+let booted = false;
+let updateVer = null;
+// contas: no .exe ficam em arquivo via Python (sobrevive às atualizações); no navegador, localStorage
+async function load() {
+  let txt = null;
+  if (window.pywebview) { try { txt = await pywebview.api.load_accounts(); } catch {} }
+  if (txt == null) { try { txt = localStorage.getItem("accounts2") || "[]"; } catch { txt = "[]"; } }
+  try { accounts = JSON.parse(txt); } catch { accounts = []; }
+  if (!Array.isArray(accounts)) accounts = [];
   active = accounts[0]?.id ?? null;
 }
-function persist() { try { localStorage.setItem("accounts2", JSON.stringify(accounts)); } catch {} }
+function persist() {
+  if (!booted) return; // nunca grava antes de carregar: evita apagar o arquivo
+  const txt = JSON.stringify(accounts);
+  if (window.pywebview) pywebview.api.save_accounts(txt).catch(() => {});
+  try { localStorage.setItem("accounts2", txt); } catch {}
+}
 const acc = (id = active) => accounts.find((a) => a.id === id) || accounts[0];
 
 // ---- catálogo ----
@@ -148,6 +160,7 @@ function sidebar() {
       <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:${MUTED};padding:0 8px 8px">CONTAS · ${accounts.length}</div>
       ${accountsSide()}
     </div>
+    ${updateVer ? `<button data-act="update" style="text-align:center;padding:10px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;letter-spacing:0.08em">ATUALIZAR PARA ${esc(updateVer)}</button>` : ""}
     <button data-act="openModal" style="text-align:center;padding:11px;border:1px dashed oklch(0.4 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:0.1em;color:oklch(0.85 0.01 var(--h))">+ CONECTAR CONTA</button>
     <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:14px 8px 0;border-top:1px solid oklch(0.28 0.01 var(--h))">
       <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:${MUTED}">SALDO · ${esc(a?.name || "—")}</div>
@@ -457,6 +470,11 @@ document.getElementById("app").addEventListener("click", async (e) => {
       const v = document.getElementById("tokenInput").value.trim();
       connectUrl(v); break;
     }
+    case "update":
+      ui.err = "Baixando a atualização... o app vai reiniciar.";
+      render();
+      pywebview.api.apply_update().then((r) => { if (r.error) { ui.err = "Erro: " + r.error; render(); } }).catch((e) => { ui.err = "Erro: " + e; render(); });
+      break;
     case "reveal": ui.revealed[id] = true; render(); break;
     case "revealAll": { const a = acc(); for (let i = 0; i < 6; i++) ui.revealed[a.id + "-" + i] = true; render(); break; }
     case "remove": {
@@ -481,9 +499,21 @@ document.getElementById("app").addEventListener("input", (e) => {
 });
 
 // ---- início ----
-load();
-render();
-loadCat().then(() => Promise.all(accounts.map(refresh))).then(render).catch(() => render());
+async function boot() {
+  await load();
+  booted = true;
+  render();
+  loadCat().then(() => Promise.all(accounts.map(refresh))).then(render).catch(() => render());
+  if (window.pywebview) {
+    pywebview.api.check_update().then((u) => { if (u.available) { updateVer = u.version; render(); } }).catch(() => {});
+  }
+}
+// espera a API do pywebview (até 3s); no navegador segue sem ela
+(async () => {
+  const t0 = Date.now();
+  while (!window.pywebview?.api && Date.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 50));
+  boot();
+})();
 </script>
 </body>
 </html>

@@ -6,7 +6,11 @@ Nenhuma senha passa por este programa. Os tokens ficam só na memória deste pro
 import base64
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -192,8 +196,81 @@ def describe(url):
     return f"{p.scheme}://{p.netloc}{p.path} query={sorted(query)} fragment={sorted(frag)}"
 
 
+APP_VERSION = "1.0.0"
+REPO = "xerpxz/valorant-store-checker"
+
+
+def data_dir():
+    """Pasta fixa das contas (fora do exe, então sobrevive às atualizações)."""
+    d = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "ValorantStoreChecker")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def gh(*args):
+    """Roda o GitHub CLI já logado nesta máquina. O repo é privado: não há token no código."""
+    exe = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
+    if not os.path.exists(exe):
+        raise RuntimeError("GitHub CLI (gh) não encontrado")
+    r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=120,
+                       creationflags=0x08000000)  # sem janela de console
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "falha no gh")
+    return r.stdout
+
+
+def latest_tag():
+    return json.loads(gh("release", "view", "--repo", REPO, "--json", "tagName"))["tagName"]
+
+
+def is_newer(tag, current):
+    t = [int(x) for x in re.findall(r"\d+", tag)]
+    c = [int(x) for x in re.findall(r"\d+", current)]
+    return t > c
+
+
 class Api:
     """Exposto para a interface via pywebview.api."""
+
+    def load_accounts(self):
+        try:
+            with open(os.path.join(data_dir(), "accounts.json"), encoding="utf-8") as f:
+                return f.read()
+        except OSError:
+            return "[]"
+
+    def save_accounts(self, text):
+        path = os.path.join(data_dir(), "accounts.json")
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(path + ".tmp", path)
+        return True
+
+    def check_update(self):
+        if not getattr(sys, "frozen", False):
+            return {"available": False}
+        try:
+            tag = latest_tag()
+        except Exception:
+            return {"available": False}
+        return {"available": is_newer(tag, APP_VERSION), "version": tag}
+
+    def apply_update(self):
+        """Baixa o exe da última release, troca o arquivo e reabre o app."""
+        if not getattr(sys, "frozen", False):
+            return {"error": "atualização só funciona no .exe"}
+        tag = latest_tag()
+        tmp = tempfile.mkdtemp()
+        gh("release", "download", tag, "--repo", REPO, "--pattern", "ValorantStoreChecker.exe",
+           "--dir", tmp, "--clobber")
+        exe = sys.executable
+        staged = exe + ".new"
+        shutil.move(os.path.join(tmp, "ValorantStoreChecker.exe"), staged)
+        os.replace(exe, exe + ".old")  # o exe em uso pode ser renomeado no Windows
+        os.replace(staged, exe)
+        subprocess.Popen([exe], creationflags=0x00000008)  # processo novo, solto deste
+        threading.Timer(1.0, lambda: os._exit(0)).start()
+        return {"ok": True, "version": tag}
 
     def open_login(self):
         webbrowser.open(AUTH_URL)
@@ -234,6 +311,12 @@ class Api:
 
 
 def main():
+    # limpa o exe antigo deixado pela última atualização
+    if getattr(sys, "frozen", False):
+        try:
+            os.remove(sys.executable + ".old")
+        except OSError:
+            pass
     handler = partial(Handler, directory=base_dir())
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/index.html"
