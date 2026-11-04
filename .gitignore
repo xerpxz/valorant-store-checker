@@ -1,0 +1,6 @@
+# builds do PyInstaller e saídas locais (não sobem para o repositório)
+dist*/
+build/
+*.spec
+__pycache__/
+*.log
