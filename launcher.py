@@ -1,7 +1,7 @@
-"""Valorant Store Checker: servidor local (127.0.0.1) que abre a interface e faz a ponte com a API da Riot.
+"""Valorant Store Checker: local server (127.0.0.1) that opens the UI and bridges to the Riot API.
 
-Login: o usuário entra no site oficial da Riot no navegador e cola a URL final aqui.
-Nenhuma senha passa por este programa. Os tokens ficam só na memória deste processo.
+Login: the user signs in on Riot's official site and the final URL is handed to this app.
+No password ever goes through this program. Tokens stay only in this process's memory.
 """
 import base64
 import json
@@ -35,7 +35,7 @@ def base_dir():
 
 
 def http_json(url, headers=None, body=None, method=None):
-    # Python-urllib sem User-Agent é bloqueado (403) pelos servidores da Riot
+    # Python urllib without a User-Agent gets blocked (403) by Riot's servers
     h = {"User-Agent": "RiotClient/Windows", **(headers or {})}
     data = None
     if body is not None:
@@ -48,33 +48,33 @@ def http_json(url, headers=None, body=None, method=None):
 
 
 def connect(url_final, name):
-    """Recebe a URL final do login da Riot (com #access_token) e cria uma sessão."""
+    """Takes the final Riot login URL (with #access_token) and creates a session."""
     frag = urllib.parse.parse_qs(urllib.parse.urlparse(url_final).fragment)
     access = frag.get("access_token", [None])[0]
     id_token = frag.get("id_token", [None])[0]
     expires_in = int(frag.get("expires_in", ["3600"])[0])
     if not access or not id_token:
-        raise ValueError("URL não tem access_token/id_token. Cole a URL inteira após o login.")
+        raise ValueError("URL has no access_token/id_token. Paste the full URL after signing in.")
     auth = {"Authorization": f"Bearer {access}"}
     try:
         ent = http_json("https://entitlements.auth.riotgames.com/api/token/v1", auth, body={}, method="POST")
     except Exception as e:
-        raise RuntimeError(f"etapa entitlements: {e}")
+        raise RuntimeError(f"entitlements step: {e}")
     try:
         user = http_json("https://auth.riotgames.com/userinfo", auth)
     except Exception as e:
-        raise RuntimeError(f"etapa userinfo: {e}")
+        raise RuntimeError(f"userinfo step: {e}")
     try:
         geo = http_json("https://riot-geo.pas.si.riotgames.com/pas/v1/product/valorant", auth,
                         body={"id_token": id_token}, method="PUT")
     except Exception as e:
-        raise RuntimeError(f"etapa região: {e}")
-    # a PAS devolve {"affinities": {"live": "na"}, ...}; "affinity" fica como reserva
+        raise RuntimeError(f"region step: {e}")
+    # PAS returns {"affinities": {"live": "na"}, ...}; "affinity" is a fallback
     affinity = (geo.get("affinities") or {}).get("live") or geo.get("affinity")
     if not affinity:
-        raise RuntimeError(f"etapa região: resposta sem affinity: {list(geo.keys())}")
-    # br e latam usam o shard "na" nos hosts pd.*.a.pvp.net (não existe pd.br)
-    region = affinity.upper()  # o que aparece na interface (BR, NA, EU...)
+        raise RuntimeError(f"region step: response has no affinity: {list(geo.keys())}")
+    # br and latam use the "na" shard on pd.*.a.pvp.net hosts (there is no pd.br)
+    region = affinity.upper()  # what the UI shows (BR, NA, EU...)
     affinity = {"br": "na", "latam": "na"}.get(affinity, affinity)
     acct = user.get("acct") or {}
     game_name = acct.get("game_name") or name or "Conta"
@@ -93,11 +93,11 @@ def storefront(sid):
     with LOCK:
         s = SESSIONS.get(sid)
     if not s:
-        raise KeyError("Conta não conectada nesta execução. Conecte de novo.")
+        raise KeyError("Account not connected in this run. Connect it again.")
     if time.time() > s["expires"]:
         with LOCK:
             SESSIONS.pop(sid, None)
-        raise PermissionError("Login expirou. Conecte a conta de novo.")
+        raise PermissionError("Login expired. Connect the account again.")
     version = http_json(VERSION_API)["data"]["riotClientVersion"]
     headers = {
         "Authorization": f"Bearer {s['access']}",
@@ -105,21 +105,21 @@ def storefront(sid):
         "X-Riot-ClientPlatform": CLIENT_PLATFORM,
         "X-Riot-ClientVersion": version,
     }
-    # v3 responde no shard "na" (a v2 deu 404); o 404 anterior era o pd.br que não existe
+    # v3 answers on the "na" shard (v2 returned 404); the earlier 404 was pd.br, which doesn't exist
     url = f"https://pd.{s['affinity']}.a.pvp.net/store/v3/storefront/{s['puuid']}"
     try:
-        # a v3 da storefront responde 405 a GET: é POST com corpo vazio
+        # storefront v3 returns 405 to GET: it's POST with an empty body
         return http_json(url, headers, body={}, method="POST")
     except Exception as e:
-        raise RuntimeError(f"etapa loja (pd.{s['affinity']}): {e}")
+        raise RuntimeError(f"store step (pd.{s['affinity']}): {e}")
 
 
 def wallet(sid):
-    """Saldo (VP, RP, KC...) da conta: {currencyUuid: quantidade}."""
+    """Account balance (VP, RP, KC...): {currencyUuid: amount}."""
     with LOCK:
         s = SESSIONS.get(sid)
     if not s or time.time() > s["expires"]:
-        raise KeyError("Conta não conectada ou login expirou.")
+        raise KeyError("Account not connected or login expired.")
     headers = {
         "Authorization": f"Bearer {s['access']}",
         "X-Riot-Entitlements-JWT": s["ent"],
@@ -149,7 +149,7 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 return self._send(200, wallet(sid))
             except Exception as e:
-                return self._send(502, {"error": f"Falha ao buscar saldo: {e}"})
+                return self._send(502, {"error": f"Failed to fetch balance: {e}"})
         if path == "/api/store":
             sid = urllib.parse.parse_qs(query).get("id", [""])[0]
             try:
@@ -159,12 +159,12 @@ class Handler(SimpleHTTPRequestHandler):
             except PermissionError as e:
                 return self._send(401, {"error": str(e)})
             except Exception as e:
-                return self._send(502, {"error": f"Falha ao buscar loja: {e}"})
+                return self._send(502, {"error": f"Failed to fetch store: {e}"})
         return super().do_GET()
 
     def do_POST(self):
         if self.path != "/api/connect":
-            return self._send(404, {"error": "não encontrado"})
+            return self._send(404, {"error": "not found"})
         try:
             size = int(self.headers.get("Content-Length", "0"))
             data = json.loads(self.rfile.read(size) or b"{}")
@@ -180,7 +180,7 @@ AUTH_URL = "https://auth.riotgames.com/authorize?" + urllib.parse.urlencode({
 
 
 def log(msg):
-    """Diagnóstico em login.log, ao lado do exe. Nunca grava tokens."""
+    """Diagnostics in login.log next to the exe. Never writes tokens."""
     try:
         d = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else base_dir()
         with open(os.path.join(d, "login.log"), "a", encoding="utf-8") as f:
@@ -196,31 +196,28 @@ def describe(url):
     return f"{p.scheme}://{p.netloc}{p.path} query={sorted(query)} fragment={sorted(frag)}"
 
 
-APP_VERSION = "1.0.0"
-REPO = "xerpxz/valorant-store-checker"
+APP_VERSION = "1.0.1"
+RELEASES_REPO = "xerpxz/valorant-store-checker-releases"  # public: only the .exe files, no code
 
 
 def data_dir():
-    """Pasta fixa das contas (fora do exe, então sobrevive às atualizações)."""
+    """Fixed accounts folder (outside the exe, so it survives updates)."""
     d = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "ValorantStoreChecker")
     os.makedirs(d, exist_ok=True)
     return d
 
 
-def gh(*args):
-    """Roda o GitHub CLI já logado nesta máquina. O repo é privado: não há token no código."""
-    exe = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
-    if not os.path.exists(exe):
-        raise RuntimeError("GitHub CLI (gh) não encontrado")
-    r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=120,
-                       creationflags=0x08000000)  # sem janela de console
-    if r.returncode != 0:
-        raise RuntimeError(r.stderr.strip() or "falha no gh")
-    return r.stdout
+def http_get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "ValorantStoreChecker"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
 
 
-def latest_tag():
-    return json.loads(gh("release", "view", "--repo", REPO, "--json", "tagName"))["tagName"]
+def latest_release():
+    """Latest public release: (tag, ValorantStoreChecker.exe url). No token needed."""
+    data = json.loads(http_get(f"https://api.github.com/repos/{RELEASES_REPO}/releases/latest"))
+    asset = next(a for a in data["assets"] if a["name"] == "ValorantStoreChecker.exe")
+    return data["tag_name"], asset["browser_download_url"]
 
 
 def is_newer(tag, current):
@@ -230,7 +227,7 @@ def is_newer(tag, current):
 
 
 class Api:
-    """Exposto para a interface via pywebview.api."""
+    """Exposed to the UI via pywebview.api."""
 
     def load_accounts(self):
         try:
@@ -250,25 +247,25 @@ class Api:
         if not getattr(sys, "frozen", False):
             return {"available": False}
         try:
-            tag = latest_tag()
+            tag, _ = latest_release()
         except Exception:
             return {"available": False}
         return {"available": is_newer(tag, APP_VERSION), "version": tag}
 
     def apply_update(self):
-        """Baixa o exe da última release, troca o arquivo e reabre o app."""
+        """Downloads the latest release exe, swaps the file and reopens the app."""
         if not getattr(sys, "frozen", False):
-            return {"error": "atualização só funciona no .exe"}
-        tag = latest_tag()
-        tmp = tempfile.mkdtemp()
-        gh("release", "download", tag, "--repo", REPO, "--pattern", "ValorantStoreChecker.exe",
-           "--dir", tmp, "--clobber")
+            return {"error": "updates only work from the .exe"}
+        tag, url = latest_release()
+        new_file = os.path.join(tempfile.mkdtemp(), "ValorantStoreChecker.exe")
+        with open(new_file, "wb") as f:
+            f.write(http_get(url))
         exe = sys.executable
         staged = exe + ".new"
-        shutil.move(os.path.join(tmp, "ValorantStoreChecker.exe"), staged)
-        os.replace(exe, exe + ".old")  # o exe em uso pode ser renomeado no Windows
+        shutil.move(new_file, staged)
+        os.replace(exe, exe + ".old")  # the running exe can be renamed on Windows
         os.replace(staged, exe)
-        subprocess.Popen([exe], creationflags=0x00000008)  # processo novo, solto deste
+        subprocess.Popen([exe], creationflags=0x00000008)  # new process, detached from this one
         threading.Timer(1.0, lambda: os._exit(0)).start()
         return {"ok": True, "version": tag}
 
@@ -277,8 +274,8 @@ class Api:
         return True
 
     def login_riot(self, name):
-        """Abre a tela de login/permissão da Riot numa janela do app e fecha assim que o token chega,
-        antes da página de redirect (playvalorant.com) aparecer."""
+        """Opens Riot's login/consent screen in an app window and closes it as soon as the token arrives,
+        before the redirect page (playvalorant.com) shows up."""
         import webview
         win = webview.create_window("Entrar com Riot", AUTH_URL, width=480, height=720)
         last = None
@@ -288,21 +285,21 @@ class Api:
                 try:
                     cur = win.get_current_url() or ""
                 except Exception:
-                    return {"error": "janela de login fechada antes de terminar"}
-                shape = describe(cur)  # só host/caminho/nomes de parâmetros, sem valores
+                    return {"error": "login window closed before finishing"}
+                shape = describe(cur)  # only host/path/parameter names, never values
                 if shape != last:
                     log(shape)
                     last = shape
                 q = urllib.parse.parse_qs(urllib.parse.urlparse(cur).query)
                 if q.get("error"):
-                    return {"error": f"Riot recusou o login: {q['error'][0]}"}
+                    return {"error": f"Riot refused the login: {q['error'][0]}"}
                 if "access_token=" in cur:
                     try:
                         return connect(cur, name)
                     except Exception as e:
                         return {"error": str(e)}
                 time.sleep(0.2)
-            return {"error": "tempo esgotado no login"}
+            return {"error": "login timed out"}
         finally:
             try:
                 win.destroy()
@@ -311,7 +308,7 @@ class Api:
 
 
 def main():
-    # limpa o exe antigo deixado pela última atualização
+    # remove the old exe left by the last update
     if getattr(sys, "frozen", False):
         try:
             os.remove(sys.executable + ".old")
@@ -326,8 +323,8 @@ def main():
     except ImportError:  # pywebview ausente: cai no navegador
         webview = None
     if webview is None:
-        # sem pywebview: abre no navegador, com o login manual (copiar a URL)
-        print(f"Valorant Store Checker rodando em {url}")
+        # no pywebview: opens in the browser, with manual login (copy the URL)
+        print(f"Valorant Store Checker running at {url}")
         webbrowser.open(url)
         threading.Event().wait()
     else:

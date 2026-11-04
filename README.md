@@ -1,51 +1,51 @@
 # Valorant Store Checker
 
-Painel para ver a **loja diária**, os **bundles**, o **Night Market** e o **saldo** (VP, RP, KC) de cada conta da Riot, com skins e preços.
+A desktop viewer for your Riot accounts' **daily store**, **bundles**, **Night Market** and **balance** (VP, RP, KC), with skin art and prices.
 
-## Como usar
+## How to use
 
-1. Baixe o `ValorantStoreChecker.exe` da [última release](https://github.com/xerpxz/valorant-store-checker/releases/latest).
-2. Abra o `.exe`. A janela do app vai abrir.
-3. Clique em **+ Conectar conta**.
-4. Clique em **ENTRAR COM RIOT** (login dentro do app) ou em **ABRIR LOGIN NO NAVEGADOR** (login no navegador, depois copie a URL final e cole na aba TOKEN).
+1. Download `ValorantStoreChecker.exe` from the [latest release](https://github.com/xerpxz/valorant-store-checker-releases/releases/latest).
+2. Open the `.exe`. The app window opens.
+3. Click **+ CONNECT ACCOUNT**.
+4. Click **SIGN IN WITH RIOT** (login inside the app) or **OPEN LOGIN IN BROWSER** (login in your browser, then copy the final URL and paste it in the TOKEN tab).
 
-A senha da Riot **nunca passa pelo app**: o login acontece no site oficial da Riot.
+Your Riot password **never goes through the app**: the login happens on Riot's official site.
 
-## Sobre as contas e as sessões
+## About accounts and sessions
 
-- A **lista de contas** e a última loja salva ficam em `%APPDATA%\ValorantStoreChecker\accounts.json`.
-- Os **tokens de sessão** ficam só na memória do app. Ao fechar e abrir de novo, a conta aparece como **sessão expirada**: clique em **RECONECTAR**.
-- Os tokens da Riot duram cerca de 1 hora.
+- The **account list** and the last saved store are kept in `%APPDATA%\ValorantStoreChecker\accounts.json`.
+- **Session tokens** live only in the app's memory. After closing and reopening, an account shows as **expired**: click **RECONNECT**.
+- Riot tokens last about 1 hour.
 
-## Atualização automática
+## Automatic updates
 
-Quando existe uma release mais nova, aparece o botão **ATUALIZAR PARA vX.Y.Z** na barra lateral. Ao clicar, o app baixa o `.exe` da release, troca o arquivo e reabre. As contas salvas são mantidas.
+When a newer release exists, an **UPDATE TO vX.Y.Z** button appears in the sidebar. Clicking it downloads the new `.exe`, swaps the file and reopens the app. Your saved accounts are kept.
 
-Requisitos da atualização:
-- Ter o [GitHub CLI](https://cli.github.com/) instalado e logado (`gh auth login`) na mesma máquina. O repositório é privado, então o download usa o seu login do `gh`.
-- Rodar o `.exe` (a atualização não funciona rodando o `launcher.py` direto).
+No GitHub account or GitHub CLI is needed: updates are downloaded from the public releases repository.
 
-## Para desenvolvedores
+Updates only work when running the `.exe` (not `launcher.py` directly).
 
-Estrutura:
-- `launcher.py`: servidor local (127.0.0.1) que faz a ponte com a API da Riot, o login e a atualização. Abre a interface com `pywebview`.
-- `index.html`: a interface inteira (sem build, sem framework).
+## For developers
 
-Rodar em modo desenvolvimento:
+Structure:
+- `launcher.py`: local server (127.0.0.1) that bridges to the Riot API, handles login and updates, and opens the UI with `pywebview`.
+- `index.html`: the whole UI (no build step, no framework).
+
+Run in development:
 
 ```bash
 pip install pywebview pyinstaller
 python launcher.py
 ```
 
-Gerar o exe:
+Build the exe:
 
 ```bash
 python -m PyInstaller --noconfirm --onefile --windowed --name ValorantStoreChecker --add-data "index.html;." launcher.py
 ```
 
-Publicar uma atualização: veja [CLAUDE.md](CLAUDE.md).
+Publishing a new version: see [CLAUDE.md](CLAUDE.md).
 
-## Aviso
+## Disclaimer
 
-Projeto não oficial, sem vínculo com a Riot Games. Usa endpoints internos da Riot, que podem mudar a qualquer momento. Use por sua conta e risco.
+Unofficial project, not affiliated with Riot Games. It uses Riot's internal endpoints, which can change at any time. Use at your own risk.

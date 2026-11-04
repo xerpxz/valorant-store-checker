@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Loja//Check</title>
+<title>Store//Check</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -46,9 +46,9 @@ const pad = (n) => String(n).padStart(2, "0");
 const hms = (s) => `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 const dh = (s) => `${Math.floor(s / 86400)}D ${Math.floor((s % 86400) / 3600)}H`;
 const tierColor = (n) => TIER_COLORS[(n || "").toLowerCase()] || "oklch(0.6 0.01 230)";
-const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error("falha em " + u); return r.json(); });
+const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error("failed to load " + u); return r.json(); });
 
-// ---- estado (tokens ficam só no servidor local; aqui só metadados e a última loja) ----
+// ---- state (tokens live only in the local server; here we keep metadata and the last store) ----
 let accounts = [];
 let active = null;
 let ui = { tab: "store", view: "single", modal: false, method: "riot", connecting: false, scope: "active", incNM: true, copied: false, reconnectId: null, revealed: {}, err: "", msg: "" };
@@ -56,7 +56,7 @@ let cat = null;
 
 let booted = false;
 let updateVer = null;
-// contas: no .exe ficam em arquivo via Python (sobrevive às atualizações); no navegador, localStorage
+// accounts: in the .exe they are stored in a file via Python (survives updates); in the browser, localStorage
 async function load() {
   let txt = null;
   if (window.pywebview) { try { txt = await pywebview.api.load_accounts(); } catch {} }
@@ -66,7 +66,7 @@ async function load() {
   active = accounts[0]?.id ?? null;
 }
 function persist() {
-  if (!booted) return; // nunca grava antes de carregar: evita apagar o arquivo
+  if (!booted) return; // never write before loading: avoids wiping the file
   const txt = JSON.stringify(accounts);
   if (window.pywebview) pywebview.api.save_accounts(txt).catch(() => {});
   try { localStorage.setItem("accounts2", txt); } catch {}
@@ -87,9 +87,9 @@ async function loadCat() {
   for (const bd of b.data) cat.bundle[bd.uuid] = { name: bd.displayName, icon: bd.verticalPromoImage || bd.displayIcon };
 }
 
-// ---- parse da loja (dados reais da storefront) ----
+// ---- parse the store (real storefront data) ----
 function item(uuid, price) {
-  const c = cat?.skin?.[uuid] || { name: cat ? "Skin desconhecida" : "Carregando...", icon: "", tier: "", weapon: "" };
+  const c = cat?.skin?.[uuid] || { name: cat ? "Unknown skin" : "Loading...", icon: "", tier: "", weapon: "" };
   return { ...c, price, priceF: fmt(price), tierColor: tierColor(c.tier) };
 }
 function parseStore(a) {
@@ -111,7 +111,7 @@ function parseStore(a) {
   return { daily, nm, bundles, total: daily.reduce((t, i) => t + (i.price || 0), 0), dailyEnds: p.SingleItemOffersRemainingDurationInSeconds, nmEnds: bonus.BonusStoreRemainingDurationInSeconds };
 }
 
-// ---- carregar loja e saldo ----
+// ---- load store and balance ----
 async function refresh(a) {
   if (!a || !a.server) return;
   try {
@@ -125,7 +125,7 @@ async function refresh(a) {
     if (w.ok) { a.wallet = await w.json(); persist(); }
   } catch { a.expired = true; persist(); }
 }
-const ago = (t) => { if (!t) return "—"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "agora" : m < 60 ? "há " + m + " min" : "há " + Math.round(m / 60) + " h"; };
+const ago = (t) => { if (!t) return "—"; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "agora" : m < 60 ? "ago " + m + " min" : "ago " + Math.round(m / 60) + " h"; };
 
 // ---- tempo ----
 function resetSecs() {
@@ -155,15 +155,15 @@ function sidebar() {
   const a = acc();
   const w = a?.wallet || {};
   return `<aside style="width:248px;flex-shrink:0;border-right:1px solid oklch(0.28 0.01 var(--h));display:flex;flex-direction:column;padding:22px 14px;gap:22px;box-sizing:border-box">
-    <div style="display:flex;align-items:center;gap:12px;padding:0 8px"><div style="width:12px;height:12px;background:var(--acc);transform:rotate(45deg)"></div><div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:22px;letter-spacing:0.08em">LOJA//CHECK</div></div>
+    <div style="display:flex;align-items:center;gap:12px;padding:0 8px"><div style="width:12px;height:12px;background:var(--acc);transform:rotate(45deg)"></div><div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:22px;letter-spacing:0.08em">STORE//CHECK</div></div>
     <div style="display:flex;flex-direction:column;gap:4px">
-      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:${MUTED};padding:0 8px 8px">CONTAS · ${accounts.length}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:${MUTED};padding:0 8px 8px">ACCOUNTS · ${accounts.length}</div>
       ${accountsSide()}
     </div>
-    ${updateVer ? `<button data-act="update" style="text-align:center;padding:10px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;letter-spacing:0.08em">ATUALIZAR PARA ${esc(updateVer)}</button>` : ""}
-    <button data-act="openModal" style="text-align:center;padding:11px;border:1px dashed oklch(0.4 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:0.1em;color:oklch(0.85 0.01 var(--h))">+ CONECTAR CONTA</button>
+    ${updateVer ? `<button data-act="update" style="text-align:center;padding:10px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:14px;letter-spacing:0.08em">UPDATE TO ${esc(updateVer)}</button>` : ""}
+    <button data-act="openModal" style="text-align:center;padding:11px;border:1px dashed oklch(0.4 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:0.1em;color:oklch(0.85 0.01 var(--h))">+ CONNECT ACCOUNT</button>
     <div style="margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:14px 8px 0;border-top:1px solid oklch(0.28 0.01 var(--h))">
-      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:${MUTED}">SALDO · ${esc(a?.name || "—")}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:${MUTED}">BALANCE · ${esc(a?.name || "—")}</div>
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">VP</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:24px">${fmt(w[VP])}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">RP</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:18px">${fmt(w[RP])}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">KC</span><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:18px">${fmt(w[KC])}</span></div>
@@ -172,7 +172,7 @@ function sidebar() {
 }
 
 function tabsNav() {
-  const ids = [["store", "Loja diária"], ["nm", "Night Market"], ["bundle", "Bundle"], ["accounts", "Contas"], ["export", "Exportar JSON"]];
+  const ids = [["store", "Daily store"], ["nm", "Night Market"], ["bundle", "Bundle"], ["accounts", "Accounts"], ["export", "Export JSON"]];
   return ids.map(([id, l]) => `<button data-act="tab" data-id="${id}" style="display:flex;align-items:center;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px;letter-spacing:0.08em;color:${ui.tab === id ? "#F2EEEC" : MUTED};border-bottom:2px solid ${ui.tab === id ? "var(--acc)" : "transparent"};margin-bottom:-1px">${l.toUpperCase()}</button>`).join("");
 }
 
@@ -202,23 +202,23 @@ function storeView(a, P) {
   const cols = list.map((x) => ({ x, P: x.store ? parseStore(x) : null }));
   const header = `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px">
     <div style="display:flex;flex-direction:column;gap:4px">
-      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">LOJA DIÁRIA</div>
-      <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:38px;line-height:1;letter-spacing:0.02em">${single ? (a ? esc((a.name + "#" + a.tag).toUpperCase()) : "SEM CONTA") : "TODAS AS CONTAS"}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">DAILY STORE</div>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:38px;line-height:1;letter-spacing:0.02em">${single ? (a ? esc((a.name + "#" + a.tag).toUpperCase()) : "NO ACCOUNT") : "ALL ACCOUNTS"}</div>
     </div>
-    <div style="display:flex;border:1px solid oklch(0.34 0.01 var(--h))">${seg([["single", "UMA CONTA"], ["compare", "LADO A LADO"]], ui.view, "view")}</div>
+    <div style="display:flex;border:1px solid oklch(0.34 0.01 var(--h))">${seg([["single", "ONE ACCOUNT"], ["compare", "SIDE BY SIDE"]], ui.view, "view")}</div>
   </div>`;
-  if (!a) return header + emptyBox("Conecte uma conta para ver a loja.");
+  if (!a) return header + emptyBox("Connect an account to see the store.");
   if (single) {
-    const banner = a.expired ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:oklch(0.27 0.05 var(--h));font-size:14px"><span>Sessão expirada. Mostrando a última loja salva (${ago(a.checkedAt)}).</span><button data-act="reconnect" data-id="${a.id}" style="font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.08em;padding:6px 12px;background:var(--acc);color:var(--accfg)">RECONECTAR</button></div>` : "";
+    const banner = a.expired ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:oklch(0.27 0.05 var(--h));font-size:14px"><span>Session expired. Showing the last saved store (${ago(a.checkedAt)}).</span><button data-act="reconnect" data-id="${a.id}" style="font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.08em;padding:6px 12px;background:var(--acc);color:var(--accfg)">RECONNECT</button></div>` : "";
     const P = cols[0].P;
-    if (!P) return header + banner + emptyBox("Sem loja carregada. Reconecte a conta.");
+    if (!P) return header + banner + emptyBox("No store loaded. Reconnect the account.");
     return header + banner + `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">${P.daily.map((it) => skinCard(it, it.price)).join("")}</div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">TOTAL DA LOJA <span style="color:#F2EEEC">${fmt(P.total)} VP</span></div>`;
+      <div style="display:flex;justify-content:flex-end;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">STORE TOTAL <span style="color:#F2EEEC">${fmt(P.total)} VP</span></div>`;
   }
   return header + `<div style="display:flex;gap:14px">${cols.map(({ x, P }) => `<div style="flex:1;min-width:0;display:flex;flex-direction:column;background:oklch(0.2 0.009 var(--h));border:1px solid oklch(0.27 0.01 var(--h))">
     <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid oklch(0.27 0.01 var(--h))">
       <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:20px">${esc(x.name)}<span style="color:oklch(0.58 0.01 var(--h))">#${esc(x.tag)}</span></div>
-      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:${x.expired ? BAD : OK}">${x.expired ? "loja em cache" : "ao vivo"}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:${x.expired ? BAD : OK}">${x.expired ? "cached store" : "live"}</div>
     </div>
     ${P ? P.daily.map((it) => `<div style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid oklch(0.25 0.01 var(--h))">
       <div style="width:64px;height:44px;flex-shrink:0;display:grid;place-items:center">${it.icon ? `<img src="${esc(it.icon)}" alt="" style="width:100%;height:100%;object-fit:contain">` : ""}</div>
@@ -227,30 +227,30 @@ function storeView(a, P) {
         <div style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-size:10.5px;color:oklch(0.66 0.01 var(--h))"><span style="width:7px;height:7px;background:${it.tierColor};transform:rotate(45deg)"></span>${esc(it.weapon)}</div>
       </div>
       <div style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:17px">${fmt(it.price)}</div>
-    </div>`).join("") : emptyBox("Sem loja")}
+    </div>`).join("") : emptyBox("No store")}
     <div style="display:flex;justify-content:space-between;padding:14px 16px;font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">TOTAL<span style="color:#F2EEEC">${fmt(P?.total)} VP</span></div>
   </div>`).join("")}</div>`;
 }
 
 function nmView(a) {
-  if (!a) return emptyBox("Conecte uma conta.");
+  if (!a) return emptyBox("Connect an account.");
   const P = a.store ? parseStore(a) : null;
-  if (!P || !P.nm.length) return emptyBox("Night Market não está ativo nesta conta.");
-  const left = P.nmEnds ? `TERMINA EM ${dh(P.nmEnds)}` : "";
+  if (!P || !P.nm.length) return emptyBox("Night Market is not active on this account.");
+  const left = P.nmEnds ? `ENDS IN ${dh(P.nmEnds)}` : "";
   return `<div style="display:flex;flex-direction:column;gap:22px">
     <div style="display:flex;justify-content:space-between;align-items:flex-end">
       <div style="display:flex;flex-direction:column;gap:4px">
         <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">NIGHT MARKET · ${left}</div>
         <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:38px;line-height:1">${esc((a.name + "#" + a.tag).toUpperCase())}</div>
       </div>
-      <button data-act="revealAll" style="padding:9px 16px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:0.08em">REVELAR TODOS</button>
+      <button data-act="revealAll" style="padding:9px 16px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:0.08em">REVEAL ALL</button>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
       ${P.nm.map((it, i) => {
         const k = a.id + "-" + i;
         if (!ui.revealed[k]) return `<button data-act="reveal" data-id="${k}" style="height:268px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:oklch(0.2 0.009 var(--h));border:1px solid oklch(0.27 0.01 var(--h))">
           <div style="width:56px;height:56px;border:1px solid var(--acc);transform:rotate(45deg);display:grid;place-items:center"><span style="transform:rotate(-45deg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:26px">?</span></div>
-          <div style="margin-top:14px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:oklch(0.66 0.01 var(--h))">CLIQUE PARA REVELAR</div></button>`;
+          <div style="margin-top:14px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:oklch(0.66 0.01 var(--h))">CLICK TO REVEAL</div></button>`;
         return `<div style="height:268px;display:flex;flex-direction:column;background:oklch(0.2 0.009 var(--h));border:1px solid oklch(0.27 0.01 var(--h))">
           <div style="position:relative;height:130px;display:grid;place-items:center;background:repeating-linear-gradient(135deg,oklch(0.21 0.01 var(--h)) 0 8px,oklch(0.235 0.01 var(--h)) 8px 16px);padding:10px;box-sizing:border-box">${it.icon ? `<img src="${esc(it.icon)}" alt="" style="width:100%;height:100%;object-fit:contain">` : ""}
             <span style="position:absolute;top:10px;right:10px;padding:4px 8px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:16px">${it.offL}</span></div>
@@ -266,18 +266,18 @@ function nmView(a) {
 }
 
 function bundleView(a) {
-  if (!a) return emptyBox("Conecte uma conta.");
+  if (!a) return emptyBox("Connect an account.");
   const P = a.store ? parseStore(a) : null;
-  if (!P || !P.bundles.length) return emptyBox("Nenhum bundle nesta conta.");
+  if (!P || !P.bundles.length) return emptyBox("No bundle on this account.");
   return P.bundles.map((b) => bundleBlock(a, b)).join(`<div style="height:1px;background:oklch(0.28 0.01 var(--h));margin:32px 0"></div>`);
 }
 
 function bundleBlock(a, b) {
-  const afford = (a.wallet?.[VP] ?? 0) >= (b.price ?? 0) ? "dá pra comprar" : "faltam " + fmt((b.price ?? 0) - (a.wallet?.[VP] ?? 0)) + " VP";
+  const afford = (a.wallet?.[VP] ?? 0) >= (b.price ?? 0) ? "you can afford it" : "short by " + fmt((b.price ?? 0) - (a.wallet?.[VP] ?? 0)) + " VP";
   return `<div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;height:100%">
     <div style="display:grid;place-items:center;min-height:560px;background:repeating-linear-gradient(135deg,oklch(0.2 0.01 var(--h)) 0 10px,oklch(0.225 0.01 var(--h)) 10px 20px);border:1px solid oklch(0.27 0.01 var(--h));padding:20px;box-sizing:border-box">${b.icon ? `<img src="${esc(b.icon)}" alt="" style="max-width:100%;max-height:520px;object-fit:contain">` : ""}</div>
     <div style="display:flex;flex-direction:column;gap:20px">
-      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">BUNDLE EM DESTAQUE · termina em ${dh(b.ends || 0).toLowerCase()}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">FEATURED BUNDLE · ends in ${dh(b.ends || 0).toLowerCase()}</div>
       <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:52px;line-height:0.95;text-transform:uppercase">${esc(b.name)}</div>
       <div style="display:flex;align-items:baseline;gap:14px"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:34px">${fmt(b.price)} VP</span>${b.sep ? `<span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:oklch(0.58 0.01 var(--h));text-decoration:line-through">${fmt(b.sep)}</span>` : ""}${b.save != null ? `<span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:${OK}">−${b.save}%</span>` : ""}</div>
       <div style="display:flex;flex-direction:column;border-top:1px solid oklch(0.28 0.01 var(--h))">
@@ -285,7 +285,7 @@ function bundleBlock(a, b) {
           <div style="display:flex;flex-direction:column;gap:2px"><span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:18px;text-transform:uppercase">${esc(it.name)}</span><span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.62 0.01 var(--h))">${esc(it.kind)}</span></div>
           <span style="font-family:'JetBrains Mono',monospace;font-size:13px;color:oklch(0.8 0.01 var(--h))">${it.priceF}</span></div>`).join("")}
       </div>
-      <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:${DIM}">Saldo de ${esc(a.name)}: ${fmt(a.wallet?.[VP])} VP · ${afford}</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:${DIM}">Balance of ${esc(a.name)}: ${fmt(a.wallet?.[VP])} VP · ${afford}</div>
     </div></div>`;
 }
 
@@ -294,33 +294,33 @@ function accountsView() {
     <div style="display:flex;align-items:center;gap:12px"><div style="width:34px;height:34px;display:grid;place-items:center;background:oklch(0.27 0.012 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:700">${esc((a.name || "?").slice(0, 2).toUpperCase())}</div><span style="font-weight:500">${esc(a.name)}<span style="color:oklch(0.58 0.01 var(--h))">#${esc(a.tag)}</span></span></div>
     <span style="font-family:'JetBrains Mono',monospace;font-size:12px">${esc(a.region)}</span>
     <span style="font-family:'JetBrains Mono',monospace;font-size:12px">${METHOD[a.method] || ""}</span>
-    <span style="display:flex;align-items:center;gap:7px;font-family:'JetBrains Mono',monospace;font-size:12px;color:${a.expired ? BAD : OK}"><span style="width:7px;height:7px;border-radius:50%;background:${a.expired ? BAD : OK}"></span>${a.expired ? "expirada" : "conectada"}</span>
+    <span style="display:flex;align-items:center;gap:7px;font-family:'JetBrains Mono',monospace;font-size:12px;color:${a.expired ? BAD : OK}"><span style="width:7px;height:7px;border-radius:50%;background:${a.expired ? BAD : OK}"></span>${a.expired ? "expired" : "connected"}</span>
     <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">${ago(a.checkedAt)}</span>
     <div style="display:flex;justify-content:flex-end;gap:8px">
-      ${a.expired ? `<button data-act="reconnect" data-id="${a.id}" style="padding:6px 10px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em">RECONECTAR</button>` : ""}
-      ${a.id === active ? `<span style="padding:6px 10px;font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em;color:var(--acc)">ATIVA</span>` : `<button data-act="select" data-id="${a.id}" style="padding:6px 10px;border:1px solid oklch(0.38 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em">ATIVAR</button>`}
-      <button data-act="remove" data-id="${a.id}" style="padding:6px 10px;font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em;color:oklch(0.62 0.01 var(--h))">REMOVER</button>
+      ${a.expired ? `<button data-act="reconnect" data-id="${a.id}" style="padding:6px 10px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em">RECONNECT</button>` : ""}
+      ${a.id === active ? `<span style="padding:6px 10px;font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em;color:var(--acc)">ACTIVE</span>` : `<button data-act="select" data-id="${a.id}" style="padding:6px 10px;border:1px solid oklch(0.38 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em">ACTIVATE</button>`}
+      <button data-act="remove" data-id="${a.id}" style="padding:6px 10px;font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.06em;color:oklch(0.62 0.01 var(--h))">REMOVE</button>
     </div></div>`;
   return `<div style="display:flex;flex-direction:column;gap:22px">
     <div style="display:flex;justify-content:space-between;align-items:flex-end">
-      <div style="display:flex;flex-direction:column;gap:4px"><div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">GERENCIAR</div><div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:38px;line-height:1">CONTAS CONECTADAS</div></div>
-      <button data-act="openModal" style="padding:9px 16px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:0.08em">+ CONECTAR CONTA</button>
+      <div style="display:flex;flex-direction:column;gap:4px"><div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">MANAGE</div><div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:38px;line-height:1">CONNECTED ACCOUNTS</div></div>
+      <button data-act="openModal" style="padding:9px 16px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:15px;letter-spacing:0.08em">+ CONNECT ACCOUNT</button>
     </div>
     <div style="display:flex;flex-direction:column;border-top:1px solid oklch(0.28 0.01 var(--h))">
-      <div style="display:grid;grid-template-columns:2fr 0.7fr 1fr 1fr 1fr 220px;gap:16px;padding:10px 0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;color:oklch(0.6 0.01 var(--h));border-bottom:1px solid oklch(0.28 0.01 var(--h))"><span>RIOT ID</span><span>REGIÃO</span><span>CONEXÃO</span><span>STATUS</span><span>ÚLTIMA CHECAGEM</span><span></span></div>
-      ${accounts.map(row).join("") || emptyBox("Nenhuma conta conectada.")}
+      <div style="display:grid;grid-template-columns:2fr 0.7fr 1fr 1fr 1fr 220px;gap:16px;padding:10px 0;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;color:oklch(0.6 0.01 var(--h));border-bottom:1px solid oklch(0.28 0.01 var(--h))"><span>RIOT ID</span><span>REGION</span><span>CONNECTION</span><span>STATUS</span><span>LAST CHECK</span><span></span></div>
+      ${accounts.map(row).join("") || emptyBox("No accounts connected.")}
     </div></div>`;
 }
 
 function exportJson() {
   const scope = ui.scope === "all" ? accounts : [acc()].filter(Boolean);
   return JSON.stringify({
-    exportadoEm: new Date().toISOString().slice(0, 16) + "Z",
-    contas: scope.map((a) => {
+    exportedAt: new Date().toISOString().slice(0, 16) + "Z",
+    accounts: scope.map((a) => {
       const P = a.store ? parseStore(a) : null;
-      const o = { riotId: a.name + "#" + a.tag, regiao: a.region, conexao: a.method, saldo: { vp: a.wallet?.[VP] ?? null, rp: a.wallet?.[RP] ?? null, kc: a.wallet?.[KC] ?? null },
-        lojaDiaria: P ? P.daily.map((i) => ({ arma: i.weapon, skin: i.name, tier: i.tier, preco: i.price })) : [] };
-      if (ui.incNM && P) o.nightMarket = P.nm.map((i) => ({ arma: i.weapon, skin: i.name, tier: i.tier, desconto: i.off, precoOriginal: i.price, preco: i.np }));
+      const o = { riotId: a.name + "#" + a.tag, region: a.region, connection: a.method, balance: { vp: a.wallet?.[VP] ?? null, rp: a.wallet?.[RP] ?? null, kc: a.wallet?.[KC] ?? null },
+        dailyStore: P ? P.daily.map((i) => ({ weapon: i.weapon, skin: i.name, tier: i.tier, price: i.price })) : [] };
+      if (ui.incNM && P) o.nightMarket = P.nm.map((i) => ({ weapon: i.weapon, skin: i.name, tier: i.tier, discount: i.off, originalPrice: i.price, price: i.np }));
       return o;
     }),
   }, null, 2);
@@ -329,17 +329,17 @@ function exportJson() {
 function exportView() {
   const a = acc();
   const json = a ? exportJson() : "";
-  const fname = "loja-" + (ui.scope === "all" ? "todas" : (a?.name || "conta").toLowerCase()) + ".json";
+  const fname = "store-" + (ui.scope === "all" ? "all" : (a?.name || "account").toLowerCase()) + ".json";
   return `<div style="display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px">
     <div style="display:flex;flex-direction:column;gap:22px">
-      <div style="display:flex;flex-direction:column;gap:4px"><div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">EXPORTAR</div><div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:38px;line-height:1">LOJA EM JSON</div></div>
-      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;color:oklch(0.62 0.01 var(--h))">ESCOPO</span>
-        <div style="display:flex;border:1px solid oklch(0.34 0.01 var(--h))">${seg([["active", "CONTA ATIVA"], ["all", "TODAS"]], ui.scope, "scope", true)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.12em;color:var(--acc)">EXPORT</div><div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:38px;line-height:1">STORE AS JSON</div></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;color:oklch(0.62 0.01 var(--h))">SCOPE</span>
+        <div style="display:flex;border:1px solid oklch(0.34 0.01 var(--h))">${seg([["active", "ACTIVE ACCOUNT"], ["all", "ALL"]], ui.scope, "scope", true)}</div></div>
       <div style="display:flex;flex-direction:column;gap:8px"><span style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;color:oklch(0.62 0.01 var(--h))">NIGHT MARKET</span>
-        <div style="display:flex;border:1px solid oklch(0.34 0.01 var(--h))">${seg([[true, "INCLUIR"], [false, "NÃO"]], ui.incNM, "nm", true)}</div></div>
+        <div style="display:flex;border:1px solid oklch(0.34 0.01 var(--h))">${seg([[true, "INCLUDE"], [false, "NO"]], ui.incNM, "nm", true)}</div></div>
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
-        <button data-act="download" style="text-align:center;padding:12px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:0.08em">BAIXAR .JSON</button>
-        <button data-act="copy" style="text-align:center;padding:12px;border:1px solid oklch(0.38 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:0.08em">${ui.copied ? "COPIADO ✓" : "COPIAR"}</button>
+        <button data-act="download" style="text-align:center;padding:12px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:0.08em">DOWNLOAD .JSON</button>
+        <button data-act="copy" style="text-align:center;padding:12px;border:1px solid oklch(0.38 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:0.08em">${ui.copied ? "COPIED ✓" : "COPY"}</button>
         <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.62 0.01 var(--h))">${esc(fname)}</div>
       </div></div>
     <pre style="margin:0;height:690px;overflow:auto;padding:18px 20px;box-sizing:border-box;background:oklch(0.13 0.008 var(--h));border:1px solid oklch(0.27 0.01 var(--h));font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.6;color:oklch(0.85 0.03 60)">${esc(json)}</pre>
@@ -353,26 +353,26 @@ function modal() {
   return `<div style="position:absolute;inset:0;background:oklch(0.1 0.005 var(--h) / 0.75);display:grid;place-items:center;z-index:5">
     <div style="width:520px;max-width:94vw;background:oklch(0.19 0.009 var(--h));border:1px solid oklch(0.32 0.01 var(--h));display:flex;flex-direction:column">
       <div style="display:flex;justify-content:space-between;align-items:center;padding:20px 24px;border-bottom:1px solid oklch(0.28 0.01 var(--h))">
-        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:24px;letter-spacing:0.04em">${ui.reconnectId ? "RECONECTAR CONTA" : "CONECTAR CONTA"}</div>
-        <button data-act="closeModal" style="font-family:'JetBrains Mono',monospace;font-size:13px;color:oklch(0.66 0.01 var(--h))">FECHAR ✕</button>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:24px;letter-spacing:0.04em">${ui.reconnectId ? "RECONNECT ACCOUNT" : "CONNECT ACCOUNT"}</div>
+        <button data-act="closeModal" style="font-family:'JetBrains Mono',monospace;font-size:13px;color:oklch(0.66 0.01 var(--h))">CLOSE ✕</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:20px;padding:24px">
         <div style="display:grid;grid-template-columns:repeat(2,1fr);border:1px solid oklch(0.34 0.01 var(--h))">
           ${methods.map(([id, l]) => `<button data-act="method" data-id="${id}" style="text-align:center;padding:10px 6px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;letter-spacing:0.08em;background:${ui.method === id ? "#F2EEEC" : "transparent"};color:${ui.method === id ? "oklch(0.165 0.008 var(--h))" : "oklch(0.72 0.01 var(--h))"}">${l}</button>`).join("")}
         </div>
         ${ui.method === "riot" ? `<div style="display:flex;flex-direction:column;gap:14px">
-          <p style="margin:0;font-size:14px;line-height:1.5;color:oklch(0.78 0.01 var(--h))">Abre a página oficial de login da Riot. Você autoriza lá e o checker recebe só o token de sessão. Sua senha não passa por aqui.</p>
-          ${ui.connecting ? `<div style="text-align:center;padding:14px;border:1px solid var(--acc);font-family:'JetBrains Mono',monospace;font-size:13px;color:oklch(0.85 0.01 var(--h))">Aguardando autorização na janela da Riot…</div>` :
-            `<button data-act="riotLogin" style="text-align:center;padding:14px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:18px;letter-spacing:0.1em">ENTRAR COM RIOT</button>
-            <button data-act="riotBrowser" style="text-align:center;padding:12px;border:1px solid oklch(0.38 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:0.08em">ABRIR LOGIN NO NAVEGADOR</button>`}
-          ${hasPy ? "" : `<p style="margin:0;font-size:12px;color:${DIM}">Depois do login no navegador, copie a URL final e use a opção TOKEN.</p>`}
+          <p style="margin:0;font-size:14px;line-height:1.5;color:oklch(0.78 0.01 var(--h))">Opens Riot's official login page. You authorize there and the checker only receives the session token. Your password never goes through this app.</p>
+          ${ui.connecting ? `<div style="text-align:center;padding:14px;border:1px solid var(--acc);font-family:'JetBrains Mono',monospace;font-size:13px;color:oklch(0.85 0.01 var(--h))">Waiting for authorization in the Riot window…</div>` :
+            `<button data-act="riotLogin" style="text-align:center;padding:14px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:18px;letter-spacing:0.1em">SIGN IN WITH RIOT</button>
+            <button data-act="riotBrowser" style="text-align:center;padding:12px;border:1px solid oklch(0.38 0.01 var(--h));font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:0.08em">OPEN LOGIN IN BROWSER</button>`}
+          ${hasPy ? "" : `<p style="margin:0;font-size:12px;color:${DIM}">After logging in in the browser, copy the final URL and use the TOKEN option.</p>`}
         </div>` : `<div style="display:flex;flex-direction:column;gap:12px">
-          <textarea id="tokenInput" rows="5" placeholder="Cole a URL final do login (com access_token)" style="padding:12px 14px;background:oklch(0.15 0.008 var(--h));border:1px solid oklch(0.32 0.01 var(--h));color:#ECE8E6;font-family:'JetBrains Mono',monospace;font-size:12px;resize:none;outline:none">${esc(ui.tokenDraft || "")}</textarea>
-          <button data-act="tokenConnect" style="text-align:center;padding:13px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:17px;letter-spacing:0.1em">VALIDAR E CONECTAR</button>
+          <textarea id="tokenInput" rows="5" placeholder="Paste the final login URL (with access_token)" style="padding:12px 14px;background:oklch(0.15 0.008 var(--h));border:1px solid oklch(0.32 0.01 var(--h));color:#ECE8E6;font-family:'JetBrains Mono',monospace;font-size:12px;resize:none;outline:none">${esc(ui.tokenDraft || "")}</textarea>
+          <button data-act="tokenConnect" style="text-align:center;padding:13px;background:var(--acc);color:var(--accfg);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:17px;letter-spacing:0.1em">VALIDATE AND CONNECT</button>
         </div>`}
         ${ui.err ? `<div style="color:${BAD};font-size:13px">${esc(ui.err)}</div>` : ""}
       </div>
-      <div style="padding:14px 24px;border-top:1px solid oklch(0.28 0.01 var(--h));font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.62 0.01 var(--h))">Os tokens ficam salvos só neste dispositivo.</div>
+      <div style="padding:14px 24px;border-top:1px solid oklch(0.28 0.01 var(--h));font-family:'JetBrains Mono',monospace;font-size:11px;color:oklch(0.62 0.01 var(--h))">Tokens are stored only on this device.</div>
     </div></div>`;
 }
 
@@ -384,7 +384,7 @@ function render() {
   <main style="flex:1;min-width:0;display:flex;flex-direction:column">
     <header style="height:64px;flex-shrink:0;display:flex;align-items:stretch;justify-content:space-between;border-bottom:1px solid oklch(0.28 0.01 var(--h));padding:0 32px">
       <nav style="display:flex;gap:28px">${tabsNav()}</nav>
-      <div style="display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">RESET EM <span id="timer" style="color:#F2EEEC;font-size:15px;font-weight:500">${hms(resetSecs())}</span></div>
+      <div style="display:flex;align-items:center;gap:10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:oklch(0.7 0.01 var(--h))">RESET IN <span id="timer" style="color:#F2EEEC;font-size:15px;font-weight:500">${hms(resetSecs())}</span></div>
     </header>
     <div class="scroll" style="flex:1;padding:28px 32px;box-sizing:border-box">${body}</div>
   </main>${modal()}`;
@@ -401,14 +401,14 @@ async function connectRiotEmbedded() {
 }
 
 async function connectUrl(url) {
-  ui.err = "Conectando...";
+  ui.err = "Connecting...";
   render();
   try {
     const r = await fetch("/api/connect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, name: "" }) });
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "falha ao conectar");
+    if (!r.ok) throw new Error(j.error || "failed to connect");
     addAccount(j);
-  } catch (e) { ui.err = "Erro: " + e.message; render(); }
+  } catch (e) { ui.err = "Error: " + e.message; render(); }
 }
 
 function addAccount(j) {
@@ -458,22 +458,22 @@ document.getElementById("app").addEventListener("click", async (e) => {
       if (window.pywebview) { connectRiotEmbedded(); }
       else {
         window.open(AUTH_URL, "_blank");
-        ui.method = "token"; ui.err = "Depois do login, copie a URL final e cole aqui."; render();
+        ui.method = "token"; ui.err = "After signing in, copy the final URL and paste it here."; render();
       }
       break;
     case "riotBrowser":
       if (window.pywebview) pywebview.api.open_login();
       else window.open(AUTH_URL, "_blank");
-      ui.method = "token"; ui.err = "Depois do login, copie a URL final e cole aqui."; render();
+      ui.method = "token"; ui.err = "After signing in, copy the final URL and paste it here."; render();
       break;
     case "tokenConnect": {
       const v = document.getElementById("tokenInput").value.trim();
       connectUrl(v); break;
     }
     case "update":
-      ui.err = "Baixando a atualização... o app vai reiniciar.";
+      ui.err = "Downloading the update… the app will restart.";
       render();
-      pywebview.api.apply_update().then((r) => { if (r.error) { ui.err = "Erro: " + r.error; render(); } }).catch((e) => { ui.err = "Erro: " + e; render(); });
+      pywebview.api.apply_update().then((r) => { if (r.error) { ui.err = "Error: " + r.error; render(); } }).catch((e) => { ui.err = "Error: " + e; render(); });
       break;
     case "reveal": ui.revealed[id] = true; render(); break;
     case "revealAll": { const a = acc(); for (let i = 0; i < 6; i++) ui.revealed[a.id + "-" + i] = true; render(); break; }
@@ -485,7 +485,7 @@ document.getElementById("app").addEventListener("click", async (e) => {
     case "download": {
       const a = acc(); const blob = new Blob([exportJson()], { type: "application/json" });
       const u = URL.createObjectURL(blob), l = document.createElement("a");
-      l.href = u; l.download = "loja-" + (ui.scope === "all" ? "todas" : (a?.name || "conta").toLowerCase()) + ".json"; l.click();
+      l.href = u; l.download = "store-" + (ui.scope === "all" ? "all" : (a?.name || "account").toLowerCase()) + ".json"; l.click();
       setTimeout(() => URL.revokeObjectURL(u), 1000); break;
     }
     case "copy":
@@ -508,7 +508,7 @@ async function boot() {
     pywebview.api.check_update().then((u) => { if (u.available) { updateVer = u.version; render(); } }).catch(() => {});
   }
 }
-// espera a API do pywebview (até 3s); no navegador segue sem ela
+// wait for the pywebview API (up to 3s); in the browser it runs without it
 (async () => {
   const t0 = Date.now();
   while (!window.pywebview?.api && Date.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 50));

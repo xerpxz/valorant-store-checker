@@ -1,52 +1,54 @@
-# Instruções para o Claude neste repositório
+# Instructions for Claude in this repository
 
-Este é o **Valorant Store Checker**: `launcher.py` (Python, servidor local + pywebview + ponte com a Riot) e `index.html` (interface única, sem build).
+This is **Valorant Store Checker**: `launcher.py` (Python, local server + pywebview + Riot API bridge) and `index.html` (single UI file, no build step).
 
-## Regras que não podem quebrar
+Write all code, comments, UI text, docs and commit messages in **English**.
 
-1. **Nunca pedir, receber, guardar ou logar a senha da Riot.** O login é feito no site oficial. O app só recebe a URL final com o token. Não criar aba de "usuário e senha".
-2. **Não colocar tokens, cookies (ssid) ou URLs com `access_token` em arquivo, commit, log ou mensagem.** O `login.log` (se existir) só grava host, caminho e nomes de parâmetros.
-3. **Não subir o `.exe` nem as pastas `dist*/`, `build/`** no git (já estão no `.gitignore`). O exe vai como asset de release.
-4. **O repositório é privado e não tem colaboradores extras.** Não adicionar colaboradores, não tornar público e não criar token no código.
-5. **Dados das contas ficam em `%APPDATA%\ValorantStoreChecker\accounts.json`.** Mudanças no formato dessas contas precisam manter compatibilidade (ler contas antigas).
+## Rules that must not break
 
-## Como o app funciona
+1. **Never ask for, receive, store or log the Riot password.** Login happens on Riot's official site. The app only receives the final URL with the token. Do not add a username/password tab.
+2. **Never put tokens, cookies (ssid) or URLs containing `access_token` in a file, commit, log or message.** `login.log` (if present) only records host, path and parameter names.
+3. **Do not commit the `.exe` or the `dist*/` / `build/` folders** (they are in `.gitignore`). Executables go out as release assets.
+4. **The source repo (`valorant-store-checker`) is private with no extra collaborators.** Do not add collaborators or change visibility. The public `valorant-store-checker-releases` repo holds only release `.exe` files, never source code.
+5. **Account data lives in `%APPDATA%\ValorantStoreChecker\accounts.json`.** Format changes must still read older files.
 
-- `launcher.py` sobe um servidor em `127.0.0.1` (porta aleatória). Rotas: `/api/connect` (recebe a URL final e cria sessão), `/api/store` (loja), `/api/wallet` (saldo).
-- As sessões (tokens) ficam **só na memória**. Ao reiniciar, a conta vira "sessão expirada" e o usuário reconecta.
-- A loja usa `pd.<shard>.a.pvp.net/store/v3/storefront/<puuid>` com **POST** e corpo vazio. Saldo: `/store/v1/wallet/<puuid>` (GET).
-- O shard `br` e `latam` vira `na` (é o que a Riot usa para esses hosts).
-- Requisições à Riot precisam de `User-Agent` (sem ele, 403).
-- Catálogo de skins, bundles, tiers e armas vem de `valorant-api.com`.
+## How the app works
 
-## Atualização automática
+- `launcher.py` starts a server on `127.0.0.1` (random port). Routes: `/api/connect` (takes the final URL and creates a session), `/api/store` (store), `/api/wallet` (balance).
+- Sessions (tokens) live **only in memory**. After a restart the account shows as expired and the user reconnects.
+- Store: `pd.<shard>.a.pvp.net/store/v3/storefront/<puuid>` via **POST** with an empty body. Balance: `/store/v1/wallet/<puuid>` (GET).
+- The `br` and `latam` shards map to `na` (that's what Riot uses for these hosts).
+- Riot requests need a `User-Agent` header (without it you get 403).
+- Skin, bundle, tier and weapon catalogs come from `valorant-api.com`.
 
-- `APP_VERSION` no `launcher.py` precisa ser igual à tag da release. Ex.: `APP_VERSION = "1.0.1"` ↔ tag `v1.0.1`.
-- O app compara a última release (`gh release view`) com `APP_VERSION`.
-- Para publicar uma versão nova:
-  1. Aumente `APP_VERSION` no `launcher.py`.
-  2. Gere o exe: `python -m PyInstaller --noconfirm --onefile --windowed --name ValorantStoreChecker --add-data "index.html;." launcher.py`
-  3. Commit e push do código.
-  4. Crie a release com o asset **com exatamente o nome** `ValorantStoreChecker.exe`:
-     `gh release create vX.Y.Z dist/ValorantStoreChecker.exe --repo xerpxz/valorant-store-checker --title "vX.Y.Z" --notes "..."`
-- A atualização troca o `.exe` com `os.replace` (guarda o antigo como `.old`, que é apagado na próxima abertura). Ela só funciona quando rodando o `.exe`.
+## Automatic updates
 
-## Ao mexer na interface (`index.html`)
+- `APP_VERSION` in `launcher.py` must match the release tag. E.g. `APP_VERSION = "1.0.1"` ↔ tag `v1.0.1`.
+- The app checks `https://api.github.com/repos/xerpxz/valorant-store-checker-releases/releases/latest` (public, no token) and looks for an asset named exactly `ValorantStoreChecker.exe`.
+- To publish a new version:
+  1. Bump `APP_VERSION` in `launcher.py`.
+  2. Build: `python -m PyInstaller --noconfirm --onefile --windowed --name ValorantStoreChecker --add-data "index.html;." launcher.py`
+  3. Commit and push the source to the private repo.
+  4. Create the release in the **public releases repo** with the asset named exactly `ValorantStoreChecker.exe`:
+     `gh release create vX.Y.Z dist/ValorantStoreChecker.exe --repo xerpxz/valorant-store-checker-releases --title "vX.Y.Z" --notes "..."`
+- Updates replace the exe with `os.replace` (the old one is kept as `.old` and removed on next start). They only work when running the `.exe`.
 
-- Tudo é renderizado por `render()`, que substitui o conteúdo de `#app`. Não guardar referências de elementos entre renders.
-- Eventos usam delegação com `data-act` / `data-id` em `#app`. Ao adicionar ação nova, adicione um `case` no `switch`.
-- **Cuidado com o catálogo:** `cat` é carregado de forma assíncrona. Funções como `item()` e `parseStore()` precisam tolerar `cat == null` (já usam `?.`).
-- Imagens de skin usam `width:100%;height:100%;object-fit:contain` dentro de um bloco de altura fixa. Não usar `max-height:100%` (quebra o tamanho).
-- Antes de entregar, checar sintaxe: `node -e "const h=require('fs').readFileSync('index.html','utf8');new Function(h.split('<script>')[1].split('</script>')[0])"`.
-- Testar no navegador com dados de exemplo no `localStorage` (chave `accounts2`) antes de gerar o exe. Não há como testar o login real da Riot sem a conta do usuário.
+## Changing the UI (`index.html`)
 
-## Verificar antes de dizer que funcionou
+- Everything is rendered by `render()`, which replaces the contents of `#app`. Don't keep references to elements across renders.
+- Events use delegation with `data-act` / `data-id` on `#app`. When adding an action, add a `case` to the `switch`.
+- **Watch the catalog:** `cat` loads asynchronously. Functions such as `item()` and `parseStore()` must tolerate `cat == null` (they use `?.`).
+- Skin images use `width:100%;height:100%;object-fit:contain` inside a fixed-height box. Don't use `max-height:100%` (it breaks sizing).
+- Before handing off, check syntax: `node -e "const h=require('fs').readFileSync('index.html','utf8');new Function(h.split('<script>')[1].split('</script>')[0])"`.
+- Test in the browser with sample data in `localStorage` (key `accounts2`) before building the exe. The real Riot login can only be confirmed by the user.
 
-- Sintaxe do JS e do Python (`py_compile`).
-- Se mexeu em layout: abrir no navegador e conferir a tela, não só a sintaxe.
-- Login e loja reais só podem ser confirmados pelo usuário. Diga isso explicitamente.
+## Before saying something works
 
-## Pontos em aberto
+- JS and Python syntax (`py_compile`).
+- For layout changes, open the page in the browser and look at it, not only check syntax.
+- Real login and store can only be confirmed by the user. Say so explicitly.
 
-- Night Market e bundle: os nomes de campos (`BonusStore`, `DiscountCosts`, `TotalBaseCost`, `BasePrice`) não foram confirmados com uma loja real.
-- Endpoints da Riot são internos e não documentados. Se algo quebrar (403, 404, 405), o erro mostra a etapa (entitlements, userinfo, região, loja, saldo).
+## Open items
+
+- Night Market and bundles: field names (`BonusStore`, `DiscountCosts`, `TotalBaseCost`, `BasePrice`) are not yet confirmed against a real store.
+- Riot endpoints are internal and undocumented. If something breaks (403, 404, 405), the error names the step (entitlements, userinfo, region, store, balance).
