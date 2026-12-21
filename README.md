@@ -46,6 +46,10 @@ python -m PyInstaller --noconfirm --onefile --windowed --name ValorantStoreCheck
 
 Publishing a new version: see [CLAUDE.md](CLAUDE.md).
 
+## License
+
+MIT. See [LICENSE](LICENSE).
+
 ## Disclaimer
 
 Unofficial project, not affiliated with Riot Games. It uses Riot's internal endpoints, which can change at any time. Use at your own risk.

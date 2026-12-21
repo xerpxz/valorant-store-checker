@@ -9,7 +9,7 @@ Write all code, comments, UI text, docs and commit messages in **English**.
 1. **Never ask for, receive, store or log the Riot password.** Login happens on Riot's official site. The app only receives the final URL with the token. Do not add a username/password tab.
 2. **Never put tokens, cookies (ssid) or URLs containing `access_token` in a file, commit, log or message.** `login.log` (if present) only records host, path and parameter names.
 3. **Do not commit the `.exe` or the `dist*/` / `build/` folders** (they are in `.gitignore`). Executables go out as release assets.
-4. **The source repo (`valorant-store-checker`) is private with no extra collaborators.** Do not add collaborators or change visibility. The public `valorant-store-checker-releases` repo holds only release `.exe` files, never source code.
+4. **The source repo (`valorant-store-checker`) is public under the MIT license, with no extra collaborators.** Do not add collaborators or change visibility. The `valorant-store-checker-releases` repo holds only release `.exe` files, never source code.
 5. **Account data lives in `%APPDATA%\ValorantStoreChecker\accounts.json`.** Format changes must still read older files.
 
 ## How the app works
@@ -28,7 +28,7 @@ Write all code, comments, UI text, docs and commit messages in **English**.
 - To publish a new version:
   1. Bump `APP_VERSION` in `launcher.py`.
   2. Build: `python -m PyInstaller --noconfirm --onefile --windowed --name ValorantStoreChecker --add-data "index.html;." launcher.py`
-  3. Commit and push the source to the private repo.
+  3. Commit and push the source to this repo.
   4. Create the release in the **public releases repo** with the asset named exactly `ValorantStoreChecker.exe`:
      `gh release create vX.Y.Z dist/ValorantStoreChecker.exe --repo xerpxz/valorant-store-checker-releases --title "vX.Y.Z" --notes "..."`
 - Updates replace the exe with `os.replace` (the old one is kept as `.old` and removed on next start). They only work when running the `.exe`.
